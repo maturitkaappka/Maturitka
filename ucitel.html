@@ -1,0 +1,22 @@
+<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Maturitka – učitelka</title>
+<style>body{font:16px system-ui,sans-serif;max-width:720px;margin:0 auto;padding:16px;background:#fff3fb;color:#22083a}input,button{font:inherit;padding:8px 12px;border-radius:10px;border:2px solid #cfa9f7;margin:3px}button{background:#e0238a;color:#fff;border:0;font-weight:700;cursor:pointer}button.x{background:#fff;color:#c4163d;border:1px solid #c4163d;padding:2px 8px}.c{background:#fff;border:2px solid #ecc9ff;border-radius:16px;padding:12px;margin:10px 0}.r{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid #f3e2ff}</style></head>
+<body><h1>Učitelská stránka 🌸</h1><div id="a"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.min.js"></script>
+<script>
+const sb=supabase.createClient("https://ahipgcnaaidwnhnuewvf.supabase.co","sb_publishable_k74YBFp9R2yOHrvCSIjqJA_09xRnOqJ"),$=s=>document.querySelector(s),A=h=>$("#a").innerHTML=h;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rc=()=>[...crypto.getRandomValues(new Uint8Array(3))].map(b=>b.toString(36).padStart(2,"0")).join("").slice(0,6).toUpperCase();
+let E="",step=0,err="";
+function login(){A(step?`<div class="c"><p>Kód z e-mailu (${esc(E)}):</p><input id="k" inputmode="numeric"><button onclick="ver()">Přihlásit</button><p style="color:#c4163d">${esc(err)}</p></div>`:`<div class="c"><p>Školní e-mail učitelky:</p><input id="e" type="email" placeholder="jmeno@svzskladno.cz"><button onclick="snd()">Poslat kód</button><p style="color:#c4163d">${esc(err)}</p></div>`)}
+async function snd(){E=$("#e").value.trim().toLowerCase();const {error}=await sb.auth.signInWithOtp({email:E});err=error?"Nepodařilo se odeslat kód.":"";if(!error)step=1;login()}
+async function ver(){const {error}=await sb.auth.verifyOtp({email:E,token:$("#k").value.trim(),type:"email"});if(error){err="Špatný kód.";login()}else main()}
+async function out(){await sb.auth.signOut();step=0;login()}
+async function call(f,a){const {error}=await sb.rpc(f,a);if(error)alert(error.message);main()}
+async function main(){const {data:{session}}=await sb.auth.getSession();if(!session)return login();
+ const {data,error}=await sb.rpc("teacher_overview");if(error)return A(`<div class="c"><p>${esc(error.message)}</p><button onclick="out()">Odhlásit</button></div>`);
+ const M=new Map();data.forEach(r=>{if(!M.has(r.class_id))M.set(r.class_id,{n:r.class_name,c:r.code,m:[]});if(r.member)M.get(r.class_id).m.push(r)});
+ A(`<div class="c"><b>Nová třída</b><br><input id="nn" placeholder="Název (např. 1. A)"><input id="nc" value="${rc()}" size="8"><button onclick="call('create_class',{p_name:$('#nn').value,p_code:$('#nc').value})">Vytvořit</button></div>`+
+ [...M].map(([id,c])=>`<div class="c"><b>${esc(c.n)}</b> · ${c.m.length} členů<br>Kód: <input id="c${id}" value="${esc(c.c)}" size="8"><button onclick="call('set_code',{p_id:'${id}',p_code:$('#c${id}').value})">Změnit kód</button>`+
+ c.m.map(m=>`<div class="r"><span>${esc(m.nick)} (${esc(m.year||"")}) · ${m.v} b.</span><button class="x" onclick="if(confirm('Odebrat?'))call('remove_member',{p_uid:'${m.member}'})">odebrat</button></div>`).join("")+`</div>`).join("")+`<button onclick="out()">Odhlásit</button>`)}
+main();
+</script></body></html>
